@@ -15,13 +15,9 @@
 create extension if not exists pgcrypto;
 
 -- ---------- 테이블 ----------
-create table if not exists public.allowed_games (
-  appid integer primary key
-);
-
 create table if not exists public.comments (
   id          uuid primary key default gen_random_uuid(),
-  appid       integer not null references public.allowed_games(appid),
+  appid       integer not null,
   nick        text not null,
   body        text not null,
   tags        text[] not null default '{}',
@@ -45,20 +41,11 @@ create table if not exists public.comment_reports (
   primary key (comment_id, client_id)
 );
 
-alter table public.allowed_games   enable row level security;
 alter table public.comments        enable row level security;
 alter table public.comment_votes   enable row level security;
 alter table public.comment_reports enable row level security;
 -- 정책을 만들지 않음 = anon/authenticated 는 테이블 직접 접근 불가
 
--- 사이트에 있는 게임 50개 (data.js 기준). 게임이 바뀌면 여기에 추가하세요.
-insert into public.allowed_games(appid) values
-  (730),(570),(578080),(271590),(359550),(440),(105600),(252490),(4000),(1172470),
-  (1091500),(413150),(2358720),(1174180),(553850),(292030),(1245620),(550),(236390),(227300),
-  (1086940),(381210),(739630),(230410),(1085660),(945360),(346110),(242760),(304930),(367520),
-  (892970),(1097150),(218620),(1938090),(252950),(2767030),(1623730),(291550),(1966720),(620),
-  (322330),(108600),(444090),(264710),(648800),(1172620),(582010),(548430),(1203220),(377160)
-on conflict do nothing;
 
 -- ---------- 내부 도우미 ----------
 create or replace function public._check_client(p_client text)
@@ -135,7 +122,7 @@ declare
   w text;
 begin
   perform _check_client(p_client);
-  if not exists(select 1 from allowed_games g where g.appid = p_appid) then
+  if p_appid is null or p_appid not between 1 and 99999999 then
     raise exception '없는 게임이에요.';
   end if;
   if char_length(v_nick) not between 2 and 16 then raise exception '닉네임은 2~16자로 입력해 주세요.'; end if;
